@@ -74,24 +74,63 @@
             @else
                 <div class="text-left space-y-4">
                     <div class="bg-slate-50 border border-slate-100 rounded-xl p-4">
-                        <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Isi Folder</h3>
                         @php
-                            $subfolders = \App\Models\Folder::where('parent_id', $item->id)->orderBy('nama')->get();
-                            $subdocs = \App\Models\Document::where('folder_id', $item->id)->orderBy('nama')->get();
+                            $currentFolder = $currentFolder ?? $item;
+                            $breadcrumbs = $breadcrumbs ?? [$item];
+                            $subfolders = $subfolders ?? \App\Models\Folder::where('parent_id', $currentFolder->id)->orderBy('nama')->get();
+                            $subdocs = $subdocs ?? \App\Models\Document::where('folder_id', $currentFolder->id)->orderBy('nama')->get();
                         @endphp
+
+                        <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-3">
+                            <div class="flex items-center gap-1.5 overflow-x-auto text-xs text-slate-600">
+                                <svg class="w-4 h-4 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                                @foreach($breadcrumbs as $bc)
+                                    @if(!$loop->first)
+                                        <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                                    @endif
+                                    @if($loop->last)
+                                        <span class="font-bold text-slate-800 truncate max-w-[200px]" title="{{ $bc->nama }}">{{ $bc->nama }}</span>
+                                    @else
+                                        <a href="{{ route('public.access', ['token' => $link->token, 'folder' => ($bc->id === $item->id ? null : $bc->id)]) }}" class="text-indigo-600 hover:text-indigo-800 font-medium truncate max-w-[150px] transition-colors" title="{{ $bc->nama }}">
+                                            {{ $bc->nama }}
+                                        </a>
+                                    @endif
+                                @endforeach
+                            </div>
+
+                            @if($currentFolder && $currentFolder->id !== $item->id)
+                                @php
+                                    $parentFolderId = $currentFolder->parent_id === $item->id ? null : $currentFolder->parent_id;
+                                @endphp
+                                <a href="{{ route('public.access', ['token' => $link->token, 'folder' => $parentFolderId]) }}" class="inline-flex items-center text-xs font-semibold text-slate-600 hover:text-indigo-600 transition-colors shrink-0">
+                                    <svg class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                                    Kembali ke Folder Sebelumnya
+                                </a>
+                            @endif
+                        </div>
+
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Isi Folder</h3>
+                            <span class="text-[11px] text-slate-400 font-medium">
+                                {{ $subfolders->count() }} Folder &bull; {{ $subdocs->count() }} File
+                            </span>
+                        </div>
 
                         @if($subfolders->isEmpty() && $subdocs->isEmpty())
                             <p class="text-slate-400 text-xs text-center py-4">Folder ini kosong.</p>
                         @else
                             <div class="divide-y divide-slate-100">
                                 @foreach($subfolders as $sf)
-                                    <div class="py-2.5 flex items-center justify-between">
+                                    <a href="{{ route('public.access', ['token' => $link->token, 'folder' => $sf->id]) }}" class="group -mx-2 flex items-center justify-between rounded-lg px-2 py-2.5 transition-colors hover:bg-slate-100">
                                         <div class="flex items-center space-x-2 truncate">
-                                            <svg class="w-4 h-4 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
-                                            <span class="font-medium text-slate-700 text-xs truncate">{{ $sf->nama }}</span>
+                                            <svg class="w-4 h-4 text-amber-500 shrink-0 transition-transform group-hover:scale-110" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                                            <span class="font-medium text-slate-700 text-xs truncate group-hover:text-indigo-600">{{ $sf->nama }}</span>
                                         </div>
-                                        <span class="text-[10px] text-slate-400 uppercase font-medium">Folder</span>
-                                    </div>
+                                        <div class="flex items-center space-x-1 text-slate-400 group-hover:text-indigo-600">
+                                            <span class="text-[10px] uppercase font-medium">Buka</span>
+                                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                                        </div>
+                                    </a>
                                 @endforeach
                                 @foreach($subdocs as $sd)
                                     <div class="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">

@@ -52,7 +52,10 @@ class PublicLinkController extends Controller
     {
         $link = PublicLinkService::findByToken($token);
 
-        if (!$link || !$link->isAccessible()) {
+        $sessionVisitedKey = 'public_link_visited_' . ($link?->id ?? 0);
+        $isAlreadyVisitedInSession = session($sessionVisitedKey, false);
+
+        if (!$link || (!$link->isAccessible() && !$isAlreadyVisitedInSession)) {
             abort(404, 'This link is no longer available.');
         }
 
@@ -60,9 +63,57 @@ class PublicLinkController extends Controller
             return view('public-link.password', compact('link', 'token'));
         }
 
-        $link->incrementAccess();
+        if (!$isAlreadyVisitedInSession) {
+            $link->incrementAccess();
+            session([$sessionVisitedKey => true]);
+        }
 
-        return view('public-link.access', compact('link'));
+        $item = $link->linkable;
+        $currentFolder = null;
+        $breadcrumbs = [];
+        $subfolders = collect();
+        $subdocs = collect();
+
+        if ($item instanceof Folder) {
+            $rootFolder = $item;
+            $currentFolder = $rootFolder;
+
+            if ($request->filled('folder')) {
+                $requestedFolder = Folder::find($request->query('folder'));
+
+                if (!$requestedFolder) {
+                    abort(404, 'Folder not found.');
+                }
+
+                $ancestorIds = array_column($requestedFolder->ancestors(), 'id');
+                if ($requestedFolder->id !== $rootFolder->id && !in_array($rootFolder->id, $ancestorIds)) {
+                    abort(403, 'Folder does not belong to this shared folder.');
+                }
+
+                $currentFolder = $requestedFolder;
+            }
+
+            $started = false;
+            foreach (array_merge($currentFolder->ancestors(), [$currentFolder]) as $ancestor) {
+                if ($ancestor->id === $rootFolder->id) {
+                    $started = true;
+                }
+                if ($started) {
+                    $breadcrumbs[] = $ancestor;
+                }
+            }
+
+            $subfolders = Folder::where('parent_id', $currentFolder->id)->orderBy('nama')->get();
+            $subdocs = Document::where('folder_id', $currentFolder->id)->orderBy('nama')->get();
+        }
+
+        return view('public-link.access', compact(
+            'link',
+            'currentFolder',
+            'breadcrumbs',
+            'subfolders',
+            'subdocs'
+        ));
     }
 
     public function verifyPassword(Request $request, string $token)
@@ -85,7 +136,14 @@ class PublicLinkController extends Controller
     public function download(string $token)
     {
         $link = PublicLinkService::findByToken($token);
-        if (!$link || !$link->isAccessible() || $link->permission === 'viewer') {
+        $sessionVisitedKey = 'public_link_visited_' . ($link?->id ?? 0);
+        $isAlreadyVisitedInSession = session($sessionVisitedKey, false);
+
+        if (!$link || (!$link->isAccessible() && !$isAlreadyVisitedInSession) || $link->permission === 'viewer') {
+            abort(403);
+        }
+
+        if ($link->has_password && !session('public_link_verified_' . $link->id)) {
             abort(403);
         }
 
@@ -101,7 +159,10 @@ class PublicLinkController extends Controller
     public function stream(string $token)
     {
         $link = PublicLinkService::findByToken($token);
-        if (!$link || !$link->isAccessible()) {
+        $sessionVisitedKey = 'public_link_visited_' . ($link?->id ?? 0);
+        $isAlreadyVisitedInSession = session($sessionVisitedKey, false);
+
+        if (!$link || (!$link->isAccessible() && !$isAlreadyVisitedInSession)) {
             abort(403);
         }
 
@@ -120,7 +181,14 @@ class PublicLinkController extends Controller
     public function downloadDocument(string $token, Document $document)
     {
         $link = PublicLinkService::findByToken($token);
-        if (!$link || !$link->isAccessible() || $link->permission === 'viewer') {
+        $sessionVisitedKey = 'public_link_visited_' . ($link?->id ?? 0);
+        $isAlreadyVisitedInSession = session($sessionVisitedKey, false);
+
+        if (!$link || (!$link->isAccessible() && !$isAlreadyVisitedInSession) || $link->permission === 'viewer') {
+            abort(403);
+        }
+
+        if ($link->has_password && !session('public_link_verified_' . $link->id)) {
             abort(403);
         }
 
@@ -143,7 +211,10 @@ class PublicLinkController extends Controller
     public function streamDocument(string $token, Document $document)
     {
         $link = PublicLinkService::findByToken($token);
-        if (!$link || !$link->isAccessible()) {
+        $sessionVisitedKey = 'public_link_visited_' . ($link?->id ?? 0);
+        $isAlreadyVisitedInSession = session($sessionVisitedKey, false);
+
+        if (!$link || (!$link->isAccessible() && !$isAlreadyVisitedInSession)) {
             abort(403);
         }
 
