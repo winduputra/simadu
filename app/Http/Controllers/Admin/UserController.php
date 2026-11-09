@@ -16,7 +16,13 @@ class UserController extends Controller
 
     public function index(Request $request)
     {
-        $query = User::with(['role', 'unitKerja'])->latest();
+        $query = User::with(['role', 'unitKerja']);
+
+        if ($request->query('sort') === 'storage_desc') {
+            $query->orderByDesc('storage_used');
+        } else {
+            $query->latest();
+        }
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -27,7 +33,7 @@ class UserController extends Controller
             });
         }
 
-        $users = $query->paginate(20);
+        $users = $query->paginate(20)->withQueryString();
         return view('admin.users.index', compact('users'));
     }
 
