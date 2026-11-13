@@ -93,6 +93,11 @@ class FolderController extends Controller
     {
         $request->validate(['parent_id' => 'nullable|exists:folders,id']);
         FolderService::move($folder, $request->parent_id, $request->user(), $request);
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Folder moved successfully.']);
+        }
+
         return back()->with('success', 'Folder moved successfully.');
     }
 

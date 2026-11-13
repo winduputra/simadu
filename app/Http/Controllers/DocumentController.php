@@ -101,6 +101,11 @@ class DocumentController extends Controller
     {
         $request->validate(['folder_id' => 'nullable|exists:folders,id']);
         FileManagerService::moveFile($document, $request->folder_id, $request->user(), $request);
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'File moved successfully.']);
+        }
+
         return back()->with('success', 'File moved successfully.');
     }
 

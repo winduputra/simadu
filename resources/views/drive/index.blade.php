@@ -96,6 +96,74 @@
             this.selectionAnchor = itemKeys[0] ?? this.selectionAnchor;
         },
         isDragging: false,
+        isInternalDrag: false,
+        dragItem: null,
+        dragOverFolderId: null,
+        isMovingItem: false,
+        startItemDrag(event, type, id) {
+            this.dragItem = { type, id };
+            this.isInternalDrag = true;
+            this.isDragging = false;
+            this.dragOverFolderId = null;
+            if (event.dataTransfer) {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('application/x-simadu-drive-item', JSON.stringify({ type, id }));
+                event.dataTransfer.setData('text/plain', `${type}-${id}`);
+            }
+        },
+        endItemDrag() {
+            this.dragItem = null;
+            this.isInternalDrag = false;
+            this.dragOverFolderId = null;
+        },
+        canDropOnFolder(folderId) {
+            return !!this.dragItem && !(this.dragItem.type === 'folder' && this.dragItem.id === folderId);
+        },
+        dragOverFolder(event, folderId) {
+            if (!this.canDropOnFolder(folderId)) return;
+            this.dragOverFolderId = folderId;
+            if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+        },
+        dragLeaveFolder(event, folderId) {
+            if (event.currentTarget.contains(event.relatedTarget)) return;
+            if (this.dragOverFolderId === folderId) this.dragOverFolderId = null;
+        },
+        async dropOnFolder(event, folderId = null) {
+            this.dragOverFolderId = null;
+
+            // Item dari komputer: unggah langsung ke folder yang menjadi target drop.
+            if (!this.dragItem) {
+                await this.handleDrop(event, folderId);
+                return;
+            }
+
+            if (this.isMovingItem) return;
+
+            const item = this.dragItem;
+            if (item.type === 'folder' && item.id === folderId) {
+                this.endItemDrag();
+                return;
+            }
+
+            this.endItemDrag();
+            this.isMovingItem = true;
+
+            try {
+                if (item.type === 'folder') {
+                    await axios.post(`/folders/${item.id}/move`, { parent_id: folderId });
+                } else {
+                    await axios.post(`/documents/${item.id}/move`, { folder_id: folderId });
+                }
+                window.location.reload();
+            } catch (error) {
+                this.isMovingItem = false;
+                const response = error.response?.data;
+                const firstValidationError = response?.errors
+                    ? Object.values(response.errors)[0]?.[0]
+                    : null;
+                alert(firstValidationError || response?.message || 'Gagal memindahkan item. Silakan coba lagi.');
+            }
+        },
         uploads: [],
         contextMenu: { show: false, x: 0, y: 0, type: '', id: null, name: '', publicLinks: [], shares: [], returnFocus: null },
         contextMenuWidth: 192,
@@ -164,8 +232,19 @@
             this.contextMenu.returnFocus = null;
             if (returnFocus) nextTick(() => returnFocus.focus());
         },
-        async handleDrop(e) {
+        async handleDrop(e, targetFolderId = undefined) {
             this.isDragging = false;
+            this.dragOverFolderId = null;
+
+            if (this.isInternalDrag) {
+                this.endItemDrag();
+                return;
+            }
+
+            let destinationFolderId = targetFolderId !== undefined
+                ? targetFolderId
+                : {{ $folder ? $folder->id : 'null' }};
+
             let items = e.dataTransfer.items;
             if (items && items.length) {
                 let entries = [];
@@ -174,14 +253,13 @@
                     if (entry) entries.push(entry);
                 }
                 if (entries.length) {
-                    let currentFolderId = {{ $folder ? $folder->id : 'null' }};
-                    await this.traverseEntries(entries, currentFolderId);
+                    await this.traverseEntries(entries, destinationFolderId);
                     return;
                 }
             }
             let files = e.dataTransfer.files;
             if (files && files.length) {
-                this.processFiles(files);
+                this.processFiles(files, destinationFolderId);
             }
         },
         async traverseEntries(entries, parentId) {
@@ -222,8 +300,8 @@
             this.processFiles(e.target.files);
             this.showUpload = false;
         },
-        processFiles(files, folderId = null) {
-            let targetFolderId = folderId !== null ? folderId : {{ $folder ? $folder->id : 'null' }};
+        processFiles(files, folderId = undefined) {
+            let targetFolderId = folderId !== undefined ? folderId : {{ $folder ? $folder->id : 'null' }};
             Array.from(files).forEach(file => {
                 this.uploadSingleFile(file, targetFolderId);
             });
@@ -286,8 +364,8 @@
     }"
     @click="if (contextMenu.show) closeContextMenu($nextTick)"
     @contextmenu.prevent="contextMenu.show = false"
-    @dragover.prevent="isDragging = true"
-    @dragleave.prevent="isDragging = false"
+    @dragover.prevent="if (!isInternalDrag) isDragging = true"
+    @dragleave.prevent="if (!isInternalDrag) isDragging = false"
     @drop.prevent="handleDrop($event)"
     @focusin.window="containDialogFocus($event, $root)"
     @keydown.escape.window="closeDialogs(); closeContextMenu($nextTick)">
@@ -324,10 +402,22 @@
             <div>
                 <!-- Breadcrumbs -->
                 <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-sm font-medium text-slate-500">
-                    <a href="{{ route('drive.index') }}" class="hover:text-indigo-600 transition-colors">My Drive</a>
+                    <a href="{{ route('drive.index') }}"
+                       @dragover.prevent.stop="dragOverFolder($event, 0)"
+                       @dragenter.prevent.stop="dragOverFolder($event, 0)"
+                       @dragleave="dragLeaveFolder($event, 0)"
+                       @drop.prevent.stop="dropOnFolder($event, null)"
+                       :class="dragOverFolderId === 0 ? 'text-indigo-600 underline decoration-2 underline-offset-4' : ''"
+                       class="transition-colors hover:text-indigo-600">My Drive</a>
                     @foreach($breadcrumbs as $bc)
                         <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                        <a href="{{ route('drive.index', $bc->id) }}" class="max-w-48 truncate transition-colors hover:text-indigo-600" title="{{ $bc->nama }}">{{ $bc->nama }}</a>
+                        <a href="{{ route('drive.index', $bc->id) }}"
+                           @dragover.prevent.stop="dragOverFolder($event, {{ $bc->id }})"
+                           @dragenter.prevent.stop="dragOverFolder($event, {{ $bc->id }})"
+                           @dragleave="dragLeaveFolder($event, {{ $bc->id }})"
+                           @drop.prevent.stop="dropOnFolder($event, {{ $bc->id }})"
+                           :class="dragOverFolderId === {{ $bc->id }} ? 'text-indigo-600 underline decoration-2 underline-offset-4' : ''"
+                           class="max-w-48 truncate transition-colors hover:text-indigo-600" title="{{ $bc->nama }}">{{ $bc->nama }}</a>
                     @endforeach
                 </nav>
                 <h1 class="mt-2 break-words text-2xl font-bold text-slate-800">
@@ -378,10 +468,24 @@
                     <input type="checkbox" :checked="areAllItemsOfTypeSelected('folder')" x-effect="$el.indeterminate = selectedIds('folder').length > 0 && !areAllItemsOfTypeSelected('folder')" @click.stop="toggleTypeSelection('folder')" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" aria-label="Select all folders">
                 @endif
                 <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Folders</h2>
+                <span class="ml-auto hidden text-[11px] font-medium text-slate-400 sm:block">Tarik & lepas item ke folder untuk memindahkan</span>
             </div>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4">
                 @foreach($folders as $f)
-                    <div @click="handleItemModifierClick($event, 'folder-{{ $f->id }}')" @contextmenu.stop.prevent="openContextMenu($event, 'folder', {{ $f->id }}, {{ Js::from($f->nama) }}, {{ $f->publicLinks->toJson() }}, {{ $f->shares->map(fn($s) => ['id' => $s->id, 'permission' => $s->permission, 'recipient' => $s->sharedTo ? ($s->sharedTo->nama ?? $s->sharedTo->name ?? 'Unknown') : 'Unknown'])->toJson() }})" :class="isSelected('folder-{{ $f->id }}') ? 'border-indigo-400 bg-indigo-50/60 ring-2 ring-indigo-100' : 'border-slate-200 bg-white'" class="group rounded-2xl border p-4 shadow-sm hover:shadow-md transition-all flex items-center justify-between relative cursor-context-menu">
+                    <div
+                        draggable="true"
+                        @dragstart="startItemDrag($event, 'folder', {{ $f->id }})"
+                        @dragend="endItemDrag()"
+                        @dragover.prevent.stop="dragOverFolder($event, {{ $f->id }})"
+                        @dragenter.prevent.stop="dragOverFolder($event, {{ $f->id }})"
+                        @dragleave="dragLeaveFolder($event, {{ $f->id }})"
+                        @drop.prevent.stop="dropOnFolder($event, {{ $f->id }})"
+                        @click="handleItemModifierClick($event, 'folder-{{ $f->id }}')"
+                        @contextmenu.stop.prevent="openContextMenu($event, 'folder', {{ $f->id }}, {{ Js::from($f->nama) }}, {{ $f->publicLinks->toJson() }}, {{ $f->shares->map(fn($s) => ['id' => $s->id, 'permission' => $s->permission, 'recipient' => $s->sharedTo ? ($s->sharedTo->nama ?? $s->sharedTo->name ?? 'Unknown') : 'Unknown'])->toJson() }})"
+                        :class="dragOverFolderId === {{ $f->id }}
+                            ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-300'
+                            : (isSelected('folder-{{ $f->id }}') ? 'border-indigo-400 bg-indigo-50/60 ring-2 ring-indigo-100' : 'border-slate-200 bg-white')"
+                        class="group rounded-2xl border p-4 shadow-sm hover:shadow-md transition-all flex items-center justify-between relative cursor-context-menu">
                         @if($canBulkAct($f))
                             <input type="checkbox" :checked="isSelected('folder-{{ $f->id }}')" @click.stop="toggleSelection($event, 'folder-{{ $f->id }}')" class="mr-3 h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" aria-label="Select folder {{ $f->nama }}">
                         @endif
@@ -398,6 +502,9 @@
                             <button x-ref="actionsTrigger" type="button" @click.stop="openContextMenu($event, 'folder', {{ $f->id }}, {{ Js::from($f->nama) }}, {{ $f->publicLinks->toJson() }}, {{ $f->shares->map(fn($s) => ['id' => $s->id, 'permission' => $s->permission, 'recipient' => $s->sharedTo ? ($s->sharedTo->nama ?? $s->sharedTo->name ?? 'Unknown') : 'Unknown'])->toJson() }})" :aria-expanded="contextMenu.show && contextMenu.type === 'folder' && contextMenu.id === {{ $f->id }}" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2" aria-haspopup="menu" aria-label="Open folder actions for {{ $f->nama }}">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"/></svg>
                             </button>
+                        </div>
+                        <div x-show="dragOverFolderId === {{ $f->id }} && isInternalDrag" x-cloak class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-indigo-600/10">
+                            <span class="rounded-full bg-indigo-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">Pindahkan ke sini</span>
                         </div>
                     </div>
                 @endforeach
@@ -428,6 +535,9 @@
                         @foreach($documents as $doc)
                             <article
                                 x-data="{ open: false }"
+                                draggable="true"
+                                @dragstart="startItemDrag($event, 'document', {{ $doc->id }})"
+                                @dragend="endItemDrag()"
                                 @keydown.escape.stop.prevent="open = false; $refs.actionsTrigger.focus()"
                                 @click="handleItemModifierClick($event, 'document-{{ $doc->id }}')"
                                 @contextmenu.stop.prevent="openContextMenu($event, 'file', {{ $doc->id }}, {{ Js::from($doc->nama) }}, {{ $doc->publicLinks->toJson() }}, {{ $doc->shares->map(fn($s) => ['id' => $s->id, 'permission' => $s->permission, 'recipient' => $s->sharedTo ? ($s->sharedTo->nama ?? $s->sharedTo->name ?? 'Unknown') : 'Unknown'])->toJson() }})"
@@ -511,7 +621,7 @@
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 @foreach($documents as $doc)
-                                    <tr @click="handleItemModifierClick($event, 'document-{{ $doc->id }}')" @contextmenu.stop.prevent="openContextMenu($event, 'file', {{ $doc->id }}, {{ Js::from($doc->nama) }}, {{ $doc->publicLinks->toJson() }}, {{ $doc->shares->map(fn($s) => ['id' => $s->id, 'permission' => $s->permission, 'recipient' => $s->sharedTo ? ($s->sharedTo->nama ?? $s->sharedTo->name ?? 'Unknown') : 'Unknown'])->toJson() }})" :class="isSelected('document-{{ $doc->id }}') ? 'bg-indigo-50/70 ring-1 ring-inset ring-indigo-100' : 'hover:bg-slate-50/80'" class="transition-colors text-sm text-slate-700 cursor-context-menu">
+                                    <tr draggable="true" @dragstart="startItemDrag($event, 'document', {{ $doc->id }})" @dragend="endItemDrag()" @click="handleItemModifierClick($event, 'document-{{ $doc->id }}')" @contextmenu.stop.prevent="openContextMenu($event, 'file', {{ $doc->id }}, {{ Js::from($doc->nama) }}, {{ $doc->publicLinks->toJson() }}, {{ $doc->shares->map(fn($s) => ['id' => $s->id, 'permission' => $s->permission, 'recipient' => $s->sharedTo ? ($s->sharedTo->nama ?? $s->sharedTo->name ?? 'Unknown') : 'Unknown'])->toJson() }})" :class="isSelected('document-{{ $doc->id }}') ? 'bg-indigo-50/70 ring-1 ring-inset ring-indigo-100' : 'hover:bg-slate-50/80'" class="transition-colors text-sm text-slate-700 cursor-context-menu">
                                         <td class="px-2 py-4 xl:pl-6">
                                             @if($canBulkAct($doc))
                                                 <input type="checkbox" :checked="isSelected('document-{{ $doc->id }}')" @click.stop="toggleSelection($event, 'document-{{ $doc->id }}')" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" aria-label="Select file {{ $doc->nama }}">
@@ -887,6 +997,15 @@
                 </form>
             </div>
         </div>
+        <!-- Move Progress Toast -->
+        <div x-show="isMovingItem" x-cloak x-transition class="fixed bottom-24 right-6 z-[110] flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-3 text-sm font-semibold text-white shadow-2xl">
+            <svg class="h-4 w-4 animate-spin text-indigo-300" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Memindahkan item...
+        </div>
+
         <!-- Floating Upload Progress -->
         <div x-show="uploads.length > 0" x-transition class="fixed inset-x-4 bottom-4 z-50 flex max-h-[400px] w-auto max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-96" x-cloak>
             <div class="bg-slate-800 text-white px-4 py-3 flex items-center justify-between shadow-sm cursor-pointer" @click="document.getElementById('uploadList').classList.toggle('hidden')">

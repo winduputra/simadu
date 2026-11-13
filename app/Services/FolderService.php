@@ -5,8 +5,8 @@ namespace App\Services;
 use App\Models\Folder;
 use App\Models\User;
 use Illuminate\Http\Request;
-
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class FolderService
 {
@@ -33,11 +33,47 @@ class FolderService
 
     public static function move(Folder $folder, ?int $parentId, User $user, ?Request $request = null): void
     {
+        if ($parentId !== null) {
+            static::ensureValidDestination($folder, (int) $parentId);
+        }
+
         $oldParent = $folder->parent_id;
         $folder->update(['parent_id' => $parentId]);
         ActivityLogService::log($user->id, 'move', $folder, [
             'from_parent' => $oldParent, 'to_parent' => $parentId,
         ], $request);
+    }
+
+    /**
+     * Cegah folder dipindahkan ke dirinya sendiri atau ke turunannya (membentuk siklus).
+     */
+    private static function ensureValidDestination(Folder $folder, int $parentId): void
+    {
+        $current = Folder::find($parentId);
+
+        if (!$current) {
+            throw ValidationException::withMessages([
+                'parent_id' => 'Folder tujuan tidak ditemukan.',
+            ]);
+        }
+
+        $visited = [];
+
+        while ($current) {
+            if ((int) $current->id === (int) $folder->id) {
+                throw ValidationException::withMessages([
+                    'parent_id' => 'Folder tidak dapat dipindahkan ke dalam dirinya sendiri atau turunannya.',
+                ]);
+            }
+
+            // Lindungi dari data lama yang sudah membentuk siklus.
+            if (isset($visited[$current->id])) {
+                break;
+            }
+
+            $visited[$current->id] = true;
+            $current = $current->parent;
+        }
     }
 
     public static function delete(Folder $folder, User $user, ?Request $request = null): void
