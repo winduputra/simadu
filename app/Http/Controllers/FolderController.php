@@ -6,6 +6,7 @@ use App\Models\Document;
 use App\Models\Folder;
 use App\Models\Share;
 use App\Services\FolderService;
+use App\Services\UploadLimitService;
 use Illuminate\Http\Request;
 
 class FolderController extends Controller
@@ -43,8 +44,9 @@ class FolderController extends Controller
 
         $users = \App\Models\User::where('id', '!=', $user->id)->orderBy('nama')->get();
         $unitKerjas = \App\Models\UnitKerja::orderBy('nama')->get();
+        $maxUploadMb = UploadLimitService::maxMbFor($user);
 
-        return view('drive.index', compact('folders', 'documents', 'folder', 'breadcrumbs', 'user', 'users', 'unitKerjas'));
+        return view('drive.index', compact('folders', 'documents', 'folder', 'breadcrumbs', 'user', 'users', 'unitKerjas', 'maxUploadMb'));
     }
 
     public function store(Request $request)

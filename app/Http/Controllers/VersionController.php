@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Document;
+use App\Services\UploadLimitService;
 use App\Services\VersionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -11,9 +12,13 @@ class VersionController extends Controller
 {
     public function store(Request $request, Document $document)
     {
+        $maxUploadMb = UploadLimitService::maxMbFor($request->user());
+
         $request->validate([
-            'file' => 'required|file|max:204800',
+            'file' => 'required|file|max:'.UploadLimitService::maxKbFor($request->user()),
             'catatan' => 'nullable|string|max:1000',
+        ], [
+            'file.max' => "The file must not exceed {$maxUploadMb} MB.",
         ]);
 
         try {

@@ -230,6 +230,11 @@
         },
         uploadSingleFile(file, folderId) {
             let uploadId = Date.now() + Math.random().toString(36).substr(2, 9);
+            let maxUploadBytes = {{ $maxUploadMb }} * 1024 * 1024;
+            if (file.size > maxUploadBytes) {
+                this.uploads.push({ id: uploadId, name: file.name, progress: 0, status: 'error', error: 'File exceeds the maximum size of {{ $maxUploadMb }} MB.', controller: null });
+                return;
+            }
             let controller = new AbortController();
             let upload = { id: uploadId, name: file.name, progress: 0, status: 'uploading', error: null, controller: controller };
             this.uploads.push(upload);
@@ -611,7 +616,7 @@
                                 <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                             </div>
                             <span class="text-slate-600 font-semibold text-sm" x-text="selectedFiles.length > 0 ? `${selectedFiles.length} file dipilih` : 'Drag and drop files here, or click to browse'">Drag and drop files here, or click to browse</span>
-                            <span class="text-slate-400 text-xs mt-1">Maximum size: 200MB per file</span>
+                            <span class="text-slate-400 text-xs mt-1">Maximum size: {{ $maxUploadMb }}MB per file</span>
                         </div>
 
                         <!-- Selected Files List -->

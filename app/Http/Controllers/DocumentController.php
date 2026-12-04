@@ -6,6 +6,7 @@ use App\Models\Document;
 use App\Models\DocumentCategory;
 use App\Services\ActivityLogService;
 use App\Services\FileManagerService;
+use App\Services\UploadLimitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -13,10 +14,14 @@ class DocumentController extends Controller
 {
     public function upload(Request $request)
     {
+        $maxUploadMb = UploadLimitService::maxMbFor($request->user());
+
         $request->validate([
-            'files.*' => 'required|file|max:204800', // 200MB max
+            'files.*' => 'required|file|max:'.UploadLimitService::maxKbFor($request->user()),
             'folder_id' => 'nullable|exists:folders,id',
             'document_category_id' => 'nullable|exists:document_categories,id',
+        ], [
+            'files.*.max' => "Each file must not exceed {$maxUploadMb} MB.",
         ]);
 
         $uploaded = [];
@@ -43,13 +48,14 @@ class DocumentController extends Controller
         return back()->with('success', count($uploaded) . ' file(s) uploaded successfully.');
     }
 
-    public function show(Document $document)
+    public function show(Request $request, Document $document)
     {
         $document->load(['user', 'documentCategory', 'versions.user', 'shares.sharedBy']);
         $categories = DocumentCategory::orderBy('nama')->get();
         $users = \App\Models\User::where('id', '!=', auth()->id())->orderBy('nama')->get();
         $unitKerjas = \App\Models\UnitKerja::orderBy('nama')->get();
-        return view('document.detail', compact('document', 'categories', 'users', 'unitKerjas'));
+        $maxUploadMb = UploadLimitService::maxMbFor($request->user());
+        return view('document.detail', compact('document', 'categories', 'users', 'unitKerjas', 'maxUploadMb'));
     }
 
     public function download(Request $request, Document $document)

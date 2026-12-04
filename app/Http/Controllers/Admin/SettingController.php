@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SystemSetting;
+use App\Services\UploadLimitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
@@ -14,8 +15,9 @@ class SettingController extends Controller
     {
         $nasPath = SystemSetting::get('nas_path', storage_path('app/documents'));
         $defaultQuota = SystemSetting::get('default_storage_quota', '0');
+        $maxUploadSize = SystemSetting::get('max_upload_size', UploadLimitService::DEFAULT_MAX_UPLOAD_MB);
 
-        return view('admin.settings', compact('nasPath', 'defaultQuota'));
+        return view('admin.settings', compact('nasPath', 'defaultQuota', 'maxUploadSize'));
     }
 
     public function store(Request $request)
@@ -23,10 +25,12 @@ class SettingController extends Controller
         $request->validate([
             'nas_path' => 'required|string',
             'default_storage_quota' => 'required|integer|min:0',
+            'max_upload_size' => 'required|integer|min:1',
         ]);
 
         SystemSetting::set('nas_path', $request->nas_path);
         SystemSetting::set('default_storage_quota', $request->default_storage_quota);
+        SystemSetting::set('max_upload_size', $request->max_upload_size);
 
         return back()->with('success', 'Settings updated successfully.');
     }

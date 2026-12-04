@@ -55,6 +55,12 @@
                         @error('storage_quota_gb') <p class="text-rose-600 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Max Upload Size per File (in MB)</label>
+                        <input type="number" name="max_upload_size" min="1" step="1" placeholder="Global default ({{ $globalMaxUploadMb }} MB)" value="{{ old('max_upload_size') }}" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <span class="text-[10px] text-slate-400 mt-1 block">Leave empty to use the global default ({{ $globalMaxUploadMb }} MB).</span>
+                        @error('max_upload_size') <p class="text-rose-600 text-xs mt-1">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
                         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Password</label>
                         <input type="password" name="password" required placeholder="Enter password..." class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         @error('password') <p class="text-rose-600 text-xs mt-1">{{ $message }}</p> @enderror

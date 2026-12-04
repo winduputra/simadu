@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\UploadLimitService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -15,7 +16,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'role_id', 'unit_kerja_id', 'nip', 'nama', 'email', 'password',
-        'avatar_path', 'is_active', 'storage_quota', 'storage_used',
+        'avatar_path', 'is_active', 'storage_quota', 'storage_used', 'max_upload_size',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -27,6 +28,7 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'storage_quota' => 'integer',
             'storage_used' => 'integer',
+            'max_upload_size' => 'integer',
         ];
     }
 
@@ -89,5 +91,13 @@ class User extends Authenticatable
     {
         if ($this->storage_quota === 0) return true;
         return ($this->storage_used + $bytes) <= $this->storage_quota;
+    }
+
+    /**
+     * Effective maximum upload size per file, in megabytes.
+     */
+    public function maxUploadSizeMb(): int
+    {
+        return UploadLimitService::maxMbFor($this);
     }
 }

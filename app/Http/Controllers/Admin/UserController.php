@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Role;
 use App\Models\UnitKerja;
+use App\Services\UploadLimitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
@@ -35,7 +36,8 @@ class UserController extends Controller
     {
         $roles = Role::orderBy('nama')->get();
         $unitKerjas = UnitKerja::orderBy('nama')->get();
-        return view('admin.users.create', compact('roles', 'unitKerjas'));
+        $globalMaxUploadMb = UploadLimitService::globalMaxMb();
+        return view('admin.users.create', compact('roles', 'unitKerjas', 'globalMaxUploadMb'));
     }
 
     public function store(Request $request)
@@ -48,6 +50,7 @@ class UserController extends Controller
             'role_id' => 'required|exists:roles,id',
             'unit_kerja_id' => 'nullable|exists:unit_kerjas,id',
             'storage_quota_gb' => 'required|integer|min:0|max:8589934591',
+            'max_upload_size' => 'nullable|integer|min:1',
         ]);
 
         User::create([
@@ -58,6 +61,7 @@ class UserController extends Controller
             'role_id' => $validated['role_id'],
             'unit_kerja_id' => $validated['unit_kerja_id'] ?? null,
             'storage_quota' => $validated['storage_quota_gb'] * self::BYTES_PER_GB,
+            'max_upload_size' => $validated['max_upload_size'] ?? null,
             'is_active' => true,
         ]);
 
@@ -68,7 +72,8 @@ class UserController extends Controller
     {
         $roles = Role::orderBy('nama')->get();
         $unitKerjas = UnitKerja::orderBy('nama')->get();
-        return view('admin.users.edit', compact('user', 'roles', 'unitKerjas'));
+        $globalMaxUploadMb = UploadLimitService::globalMaxMb();
+        return view('admin.users.edit', compact('user', 'roles', 'unitKerjas', 'globalMaxUploadMb'));
     }
 
     public function update(Request $request, User $user)
@@ -81,6 +86,7 @@ class UserController extends Controller
             'role_id' => 'required|exists:roles,id',
             'unit_kerja_id' => 'nullable|exists:unit_kerjas,id',
             'storage_quota' => 'required|integer|min:0',
+            'max_upload_size' => 'nullable|integer|min:1',
             'is_active' => 'required|boolean',
         ]);
 
@@ -91,6 +97,7 @@ class UserController extends Controller
             'role_id' => $request->role_id,
             'unit_kerja_id' => $request->unit_kerja_id,
             'storage_quota' => $request->storage_quota,
+            'max_upload_size' => $request->filled('max_upload_size') ? $request->max_upload_size : null,
             'is_active' => $request->is_active,
         ];
 

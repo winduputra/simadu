@@ -84,6 +84,14 @@
                         <span class="text-[10px] text-slate-400 mt-1 block">Specify in bytes. 1 GB = 1,073,741,824 bytes. Set to 0 for unlimited.</span>
                         @error('default_storage_quota') <p class="text-rose-600 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
+
+                    <!-- Maximum Upload Size per File setting -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Maximum Upload Size per File (in MB)</label>
+                        <input type="number" name="max_upload_size" required min="1" step="1" placeholder="e.g. 200" value="{{ old('max_upload_size', $maxUploadSize) }}" class="w-full max-w-xs px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <span class="text-[10px] text-slate-400 mt-1 block">Global default maximum size of a single uploaded file, in megabytes. Users can be given a per-user override on the Users page. Ensure your PHP <code>upload_max_filesize</code> and <code>post_max_size</code> are at least this value.</span>
+                        @error('max_upload_size') <p class="text-rose-600 text-xs mt-1">{{ $message }}</p> @enderror
+                    </div>
                 </div>
 
                 <div class="flex justify-end pt-6 border-t border-slate-100">
