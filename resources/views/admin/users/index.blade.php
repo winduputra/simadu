@@ -13,6 +13,25 @@
 
         <!-- Users Table -->
         <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+            <form action="{{ route('admin.users.index') }}" method="GET" class="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-6">
+                @if(request('search'))
+                    <input type="hidden" name="search" value="{{ request('search') }}">
+                @endif
+                <div>
+                    <label for="user-sort" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Urutkan pengguna</label>
+                    <select id="user-sort" name="sort" onchange="this.form.submit()" class="min-h-10 w-full rounded-lg border-slate-300 bg-white text-sm text-slate-700 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:w-64">
+                        <option value="recent" @selected(request('sort') !== 'storage_desc')>Terbaru</option>
+                        <option value="storage_desc" @selected(request('sort') === 'storage_desc')>Penggunaan storage terbanyak</option>
+                    </select>
+                </div>
+                <p class="text-xs text-slate-500">
+                    @if(request('sort') === 'storage_desc')
+                        Pengguna dengan pemakaian storage tertinggi ditampilkan terlebih dahulu.
+                    @else
+                        Pengguna terbaru ditampilkan terlebih dahulu.
+                    @endif
+                </p>
+            </form>
             <div data-responsive-card-list class="divide-y divide-slate-100 lg:hidden">
                 @foreach($users as $user)
                     <article class="space-y-4 p-4 sm:p-5">
