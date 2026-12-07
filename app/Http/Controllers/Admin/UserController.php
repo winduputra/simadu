@@ -87,11 +87,11 @@ class UserController extends Controller
         $request->validate([
             'nip' => 'required|string|max:18|unique:users,nip,' . $user->id,
             'nama' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
+            'email' => 'nullable|string|email|max:255|unique:users,email,' . $user->id,
             'password' => 'nullable|confirmed|min:8',
             'role_id' => 'required|exists:roles,id',
             'unit_kerja_id' => 'nullable|exists:unit_kerjas,id',
-            'storage_quota' => 'required|integer|min:0',
+            'storage_quota_gb' => 'required|numeric|min:0',
             'max_upload_size' => 'nullable|integer|min:1',
             'is_active' => 'required|boolean',
         ]);
@@ -99,10 +99,10 @@ class UserController extends Controller
         $data = [
             'nip' => $request->nip,
             'nama' => $request->nama,
-            'email' => $request->email,
+            'email' => $request->filled('email') ? $request->email : $user->email,
             'role_id' => $request->role_id,
             'unit_kerja_id' => $request->unit_kerja_id,
-            'storage_quota' => $request->storage_quota,
+            'storage_quota' => (int) round($request->storage_quota_gb * self::BYTES_PER_GB),
             'max_upload_size' => $request->filled('max_upload_size') ? $request->max_upload_size : null,
             'is_active' => $request->is_active,
         ];

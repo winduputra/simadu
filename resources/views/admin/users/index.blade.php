@@ -14,9 +14,16 @@
         <!-- Users Table -->
         <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
             <form action="{{ route('admin.users.index') }}" method="GET" class="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-6">
-                @if(request('search'))
-                    <input type="hidden" name="search" value="{{ request('search') }}">
-                @endif
+                <div class="w-full sm:max-w-md">
+                    <label for="user-search" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Cari nama / NIP</label>
+                    <div class="flex gap-2">
+                        <input id="user-search" type="search" name="search" value="{{ request('search') }}" placeholder="Ketik nama atau NIP..." class="min-h-10 w-full rounded-lg border-slate-300 bg-white text-sm text-slate-700 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <button type="submit" class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition-all hover:bg-indigo-700">Cari</button>
+                        @if(request('search'))
+                            <a href="{{ route('admin.users.index') }}" class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">Reset</a>
+                        @endif
+                    </div>
+                </div>
                 <div>
                     <label for="user-sort" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Urutkan pengguna</label>
                     <select id="user-sort" name="sort" onchange="this.form.submit()" class="min-h-10 w-full rounded-lg border-slate-300 bg-white text-sm text-slate-700 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:w-64">

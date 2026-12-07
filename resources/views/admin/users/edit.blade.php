@@ -26,8 +26,8 @@
                         @error('nama') <p class="text-rose-600 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Email Address</label>
-                        <input type="email" name="email" required placeholder="Enter email..." value="{{ old('email', $user->email) }}" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Email Address (Optional)</label>
+                        <input type="email" name="email" placeholder="Enter email (optional)..." value="{{ old('email', $user->email) }}" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         @error('email') <p class="text-rose-600 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>
@@ -50,10 +50,10 @@
                         @error('unit_kerja_id') <p class="text-rose-600 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Storage Quota (in Bytes)</label>
-                        <input type="number" name="storage_quota" required min="0" placeholder="e.g. 1073741824. 0 for Unlimited" value="{{ old('storage_quota', $user->storage_quota) }}" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        <span class="text-[10px] text-slate-400 mt-1 block">Set to 0 for unlimited storage quota.</span>
-                        @error('storage_quota') <p class="text-rose-600 text-xs mt-1">{{ $message }}</p> @enderror
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Storage Quota (in GB)</label>
+                        <input type="number" name="storage_quota_gb" required min="0" step="0.01" placeholder="e.g. 1. 0 for Unlimited" value="{{ old('storage_quota_gb', round($user->storage_quota / 1073741824, 2)) }}" class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <span class="text-[10px] text-slate-400 mt-1 block">Enter quota in GB. Set to 0 for unlimited storage quota.</span>
+                        @error('storage_quota_gb') <p class="text-rose-600 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Max Upload Size per File (in MB)</label>
